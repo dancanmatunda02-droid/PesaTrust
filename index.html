@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PesaKenya — Borrower Loan Portal & Moderator Control</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-200">
+            <h3 id="confirm-title" class="text-lg font-bold text-slate-900 mb-2">Confirm Action</h3>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6">Are you sure?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                    Cancel
+                </button>
+                <button id="confirm-ok-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 transition">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Moderator PIN Modal -->
+    <div id="pin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 border border-slate-200">
+            <div class="w-11 h-11 rounded-xl bg-slate-900 text-emerald-400 flex items-center justify-center mb-4">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Moderator Control</h3>
+            <p class="text-xs text-slate-500 mt-1 mb-4">
+                Enter Moderator PIN to manage loans, approvals, and ratings. (Default PIN: <strong class="text-slate-700">1234</strong>)
+            </p>
+            <form id="pin-form" class="space-y-4">
+                <input type="password" id="pin-input" maxlength="8" inputmode="numeric" required placeholder="Enter PIN"
+                    class="w-full rounded-xl border border-slate-300 px-4 py-3 text-center text-lg font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closePinModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 transition">
+                        Unlock
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500 flex items-center justify-center text-white font-bold text-base shadow-inner shrink-0">
+                    Ksh
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">PesaKenya</h1>
+                        <span id="mode-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            Borrower View
+                        </span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-slate-400 truncate">Min Loan: Ksh 500 • Fee: 40% • Grows with Rating</p>
+                </div>
+            </div>
+
+            <!-- Right Side Controls: App Dropdown Menu + Desktop Moderator Button -->
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Complete App Dropdown Menu -->
+                <div class="relative" id="app-menu-wrapper">
+                    <button id="app-menu-btn" type="button" onclick="toggleAppMenu()" aria-expanded="false" aria-haspopup="true"
+                        class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition flex items-center gap-2">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                        <span>Menu</span>
+                        <svg id="app-menu-chevron" class="w-3.5 h-3.5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                        </svg>
+                    </button>
+
+                    <!-- Dropdown Panel -->
+                    <div id="app-menu-dropdown" class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white text-slate-800 shadow-2xl border border-slate-200 overflow-hidden z-50">
+                        <!-- Menu Header (Active User Summary) -->
+                        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-3">
+                            <div id="menu-avatar" class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm shrink-0">
+                                ?
+                            </div>
+                            <div class="min-w-0">
+                                <div id="menu-user-name" class="text-sm font-bold text-slate-900 truncate">Guest Borrower</div>
+                                <div id="menu-user-sub" class="text-[11px] text-slate-500 truncate">Not verified yet</div>
+                            </div>
+                        </div>
+
+                        <!-- Borrower Menu Items -->
+                        <div id="menu-borrower-items" class="p-2 space-y-1">
+                            <button type="button" onclick="navigateFromMenu('profile')" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition flex items-center gap-3">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path>
+                                </svg>
+                                <span>Profile</span>
+                            </button>
+
+                            <button type="button" onclick="navigateFromMenu('status')" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition flex items-center justify-between gap-2">
+                                <span class="flex items-center gap-3">
+                                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                    </svg>
+                                    <span>Loan Status</span>
+                                </span>
+                                <span id="menu-status-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">None</span>
+                            </button>
+
+                            <button type="button" onclick="navigateFromMenu('loan')" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition flex items-center gap-3">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                                <span>Loans & Limit</span>
+                            </button>
+
+                            <button type="button" onclick="navigateFromMenu('verify')" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition flex items-center justify-between gap-2">
+                                <span class="flex items-center gap-3">
+                                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    <span>Verification</span>
+                                </span>
+                                <span id="menu-verify-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                            </button>
+                        </div>
+
+                        <!-- Moderator Menu Items (Shown when unlocked) -->
+                        <div id="menu-mod-items" class="hidden p-2 space-y-1">
+                            <button type="button" onclick="navigateFromMenu('mod-loans')" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition flex items-center gap-3">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                                </svg>
+                                <span>Loan Ledger</span>
+                            </button>
+                            <button type="button" onclick="navigateFromMenu('mod-borrowers')" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition flex items-center gap-3">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                </svg>
+                                <span>Borrowers & Ratings</span>
+                            </button>
+                        </div>
+
+                        <!-- Divider & Moderator Toggle -->
+                        <div class="p-2 border-t border-slate-100 bg-slate-50/70">
+                            <button type="button" onclick="closeAppMenu(); handleModeButtonClick();" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-200 transition flex items-center gap-2.5">
+                                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                                </svg>
+                                <span id="menu-mode-label">Switch to Moderator</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- =============================================================== -->
+        <!-- BORROWER VIEW                                                   -->
+        <!-- =============================================================== -->
+        <div id="view-borrower" class="space-y-6">
+
+            <!-- Borrower Profile Lookup / Active Status Bar -->
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div id="b-avatar" class="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-base shrink-0">
+                        ?
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h2 id="b-profile-name" class="text-base font-bold text-slate-900">Guest Borrower</h2>
+                            <span id="b-verified-pill" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                Verification Required
+                            </span>
+                        </div>
+                        <p id="b-profile-sub" class="text-xs text-slate-500 mt-0.5">
+                            Complete verification to unlock the Ksh 500 minimum loan.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <input type="tel" id="lookup-phone" placeholder="Your M-Pesa number..."
+                        class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm w-44 sm:w-52 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button type="button" onclick="loadProfileByPhone()"
+                        class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition shrink-0">
+                        Load
+                    </button>
+                </div>
+            </div>
+
+            <!-- BORROWER SUB-VIEW 1: LOANS & RATING GROWTH -->
+            <section id="borrower-panel-loan" class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Available Limit</span>
+                        <div id="b-stat-limit" class="text-2xl font-extrabold text-slate-900 mt-1">Ksh 0</div>
+                        <p id="b-stat-limit-note" class="text-xs text-amber-600 font-medium mt-1">Verify to unlock Ksh 500 min</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Borrower Rating</span>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <span id="b-stat-rating" class="text-2xl font-extrabold text-emerald-600">1.0 ★</span>
+                            <span id="b-stat-tier" class="text-xs font-semibold text-slate-500">Starter</span>
+                        </div>
+                        <p id="b-stat-repaid-note" class="text-xs text-slate-500 mt-1">0 completed loans</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-blue-700">Next Limit Growth</span>
+                        <div id="b-stat-next" class="text-2xl font-extrabold text-slate-900 mt-1">Ksh 500</div>
+                        <p class="text-xs text-slate-500 mt-1">Grows with on-time/early repayment</p>
+                    </div>
+                </div>
+
+                <!-- Loan Request Box -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Request a Loan</h3>
+                            <p class="text-xs text-slate-500">Minimum is Ksh 500. Larger amounts and longer periods unlock as your rating grows.</p>
+                        </div>
+                        <button type="button" onclick="setBorrowerTab('verify')"
+                            class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 transition">
+                            Verification &rarr;
+                        </button>
+                    </div>
+
+                    <div id="requirements-banner" class="p-4 sm:px-5 bg-amber-50 border-b border-amber-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <p class="text-xs text-amber-900">
+                            <strong>Minimum requirements not met:</strong> Complete your verification details and confirm all requirements to unlock at least <strong>Ksh 500</strong>.
+                        </p>
+                        <button type="button" onclick="setBorrowerTab('verify')"
+                            class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 transition">
+                            Complete Verification
+                        </button>
+                    </div>
+
+                    <form id="borrower-loan-form" class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                        <div>
+                            <label for="b-amount" class="block text-xs font-semibold text-slate-700 mb-1">Loan Amount (Ksh)</label>
+                            <input type="number" id="b-amount" min="500" max="500" step="500" value="500" disabled
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <span id="b-amount-hint" class="text-[11px] text-slate-500 mt-1 block">Min Ksh 500</span>
+                        </div>
+
+                        <div>
+                            <label for="b-period" class="block text-xs font-semibold text-slate-700 mb-1">Repayment Period</label>
+                            <select id="b-period" disabled
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="7">7 Days</option>
+                                <option value="14" selected>14 Days</option>
+                                <option value="21">21 Days (2.0★+)</option>
+                                <option value="30">30 Days (3.0★+)</option>
+                            </select>
+                            <span id="b-due-hint" class="text-[11px] text-slate-500 mt-1 block">Due date: —</span>
+                        </div>
+
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                            <div class="flex justify-between text-xs text-slate-500">
+                                <span>Fee (40%):</span>
+                                <span id="b-fee-preview" class="font-semibold text-emerald-700">Ksh 200</span>
+                            </div>
+                            <div class="flex justify-between text-sm font-bold text-slate-900 mt-1 pt-1 border-t border-slate-200">
+                                <span>Total Repayable:</span>
+                                <span id="b-total-preview">Ksh 700</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <button type="submit" id="b-submit-btn" disabled
+                                class="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm py-3 px-4 rounded-xl shadow-sm transition">
+                                Request Loan
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Progression Guide -->
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                    <h3 class="text-sm font-bold text-slate-900 mb-3">How Loans Grow With Rating & Repayment</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div class="font-bold text-slate-900">1.0 ★ — Starter</div>
+                            <div class="text-emerald-700 font-semibold mt-0.5">Ksh 500 • Up to 14 days</div>
+                            <p class="text-slate-500 mt-1">Unlocked immediately after passing verification.</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div class="font-bold text-slate-900">1.5 – 2.4 ★ — Growing</div>
+                            <div class="text-emerald-700 font-semibold mt-0.5">Ksh 1,000 – 2,000 • Up to 21 days</div>
+                            <p class="text-slate-500 mt-1">Earned by repaying on time (+0.3★) or early (+0.5★).</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div class="font-bold text-slate-900">2.5 – 3.9 ★ — Trusted</div>
+                            <div class="text-emerald-700 font-semibold mt-0.5">Ksh 2,500 – 5,000 • Up to 30 days</div>
+                            <p class="text-slate-500 mt-1">Consistent timely repayments expand limit & term length.</p>
+                        </div>
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                            <div class="font-bold text-slate-900">4.0 – 5.0 ★ — Top Tier</div>
+                            <div class="text-emerald-700 font-semibold mt-0.5">Up to Ksh 10,000 • Up to 30 days</div>
+                            <p class="text-slate-500 mt-1">Late repayments lower rating and reduce your next limit.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BORROWER SUB-VIEW 2: PROFILE (FROM DROPDOWN MENU) -->
+            <section id="borrower-panel-profile" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-6 py-5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-900">My Profile</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Your verified identity, guarantor, and credit rating details.</p>
+                        </div>
+                        <button type="button" onclick="setBorrowerTab('verify')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition self-start shrink-0">
+                            Edit Verification
+                        </button>
+                    </div>
+                    <div id="profile-details-content" class="p-6"></div>
+                </div>
+            </section>
+
+            <!-- BORROWER SUB-VIEW 3: LOAN STATUS (FROM DROPDOWN MENU) -->
+            <section id="borrower-panel-status" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-6 py-5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-900">Loan Status</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Track your current loan status, due dates, and past repayments.</p>
+                        </div>
+                        <button type="button" onclick="setBorrowerTab('loan')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition self-start shrink-0">
+                            Request Loan
+                        </button>
+                    </div>
+                    <div id="status-current-card" class="p-6 border-b border-slate-100"></div>
+                    <div class="px-6 py-3 bg-slate-50 border-b border-slate-200">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Loan History</h3>
+                    </div>
+                    <div id="borrower-loans-list" class="divide-y divide-slate-100"></div>
+                </div>
+            </section>
+
+            <!-- BORROWER SUB-VIEW 4: VERIFICATION & MINIMUM REQUIREMENTS -->
+            <section id="borrower-panel-verify" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                        <div>
+                            <span class="inline-block text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg mb-1.5">Minimum Requirements</span>
+                            <h2 class="text-xl font-bold text-slate-900">Borrower Verification</h2>
+                            <p class="text-sm text-slate-600">Complete all details and checks below to unlock the Ksh 500 minimum loan.</p>
+                        </div>
+                        <button type="button" onclick="setBorrowerTab('loan')"
+                            class="px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 transition self-start shrink-0">
+                            &larr; Back to Loans
+                        </button>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs font-semibold">
+                            <span id="verify-progress-text" class="text-slate-600">0% completed</span>
+                            <span id="verify-progress-badge" class="text-amber-600">Required</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div id="verify-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="verify-form" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                        <h3 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">Identity & Contact</h3>
+
+                        <div>
+                            <label for="v-name" class="block text-xs font-semibold text-slate-700 mb-1">Full Name (As on ID) *</label>
+                            <input type="text" id="v-name" required placeholder="e.g. Brian Otieno"
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="v-phone" class="block text-xs font-semibold text-slate-700 mb-1">M-Pesa Phone Number *</label>
+                                <input type="tel" id="v-phone" required placeholder="0712 345 678"
+                                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label for="v-id" class="block text-xs font-semibold text-slate-700 mb-1">National ID Number *</label>
+                                <input type="text" id="v-id" required placeholder="e.g. 34892011"
+                                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="v-location" class="block text-xs font-semibold text-slate-700 mb-1">Residence / Area & Landmark *</label>
+                            <input type="text" id="v-location" required placeholder="e.g. Nairobi West, near stage"
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="v-gname" class="block text-xs font-semibold text-slate-700 mb-1">Guarantor Name *</label>
+                                <input type="text" id="v-gname" required placeholder="e.g. Grace Wambui"
+                                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label for="v-gphone" class="block text-xs font-semibold text-slate-700 mb-1">Guarantor Phone *</label>
+                                <input type="tel" id="v-gphone" required placeholder="0722 000 111"
+                                    class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between space-y-4">
+                        <div class="space-y-3">
+                            <h3 class="text-base font-bold text-slate-900 border-b border-slate-100 pb-3">Mandatory Checks</h3>
+
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer select-none">
+                                <input type="checkbox" id="c-id" required class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-xs text-slate-700"><strong>ID Ready:</strong> I have my original National ID ready to verify with the Moderator before disbursement.</span>
+                            </label>
+
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer select-none">
+                                <input type="checkbox" id="c-mpesa" required class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-xs text-slate-700"><strong>Own M-Pesa:</strong> This M-Pesa line is registered in my name.</span>
+                            </label>
+
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer select-none">
+                                <input type="checkbox" id="c-guarantor" required class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-xs text-slate-700"><strong>Guarantor Confirmed:</strong> My guarantor is reachable and aware of this reference.</span>
+                            </label>
+
+                            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer select-none">
+                                <input type="checkbox" id="c-terms" required class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-xs text-slate-700"><strong>Repayment Terms:</strong> I accept the Ksh 200 per Ksh 500 fee and understand ratings/limits depend on timely repayment.</span>
+                            </label>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition">
+                            Save Verification & Unlock Ksh 500
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- MODERATOR VIEW (FULL CONTROL)                                   -->
+        <!-- =============================================================== -->
+        <div id="view-moderator" class="hidden space-y-6">
+
+            <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md bg-emerald-500 text-slate-950 text-[11px] font-extrabold uppercase">Moderator</span>
+                        <h2 class="text-base sm:text-lg font-bold">Lending & Rating Control</h2>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Approve requests, disburse loans, mark repayments, and manage borrower limits.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="changePin()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                        Change PIN
+                    </button>
+                    <button type="button" onclick="exitModeratorMode()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">
+                        Exit to Borrower View
+                    </button>
+                </div>
+            </div>
+
+            <!-- MODERATOR SUB-VIEW 1: LOAN LEDGER -->
+            <section id="mod-panel-loans" class="space-y-6">
+                <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div class="bg-white rounded-2xl p-4 border border-amber-200 shadow-sm">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Pending</span>
+                        <div id="m-stat-pending" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active Principal</span>
+                        <div id="m-stat-principal" class="text-2xl font-bold text-slate-900 mt-1">Ksh 0</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Expected Fee</span>
+                        <div id="m-stat-fee" class="text-2xl font-bold text-emerald-600 mt-1">Ksh 0</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Collected</span>
+                        <div id="m-stat-collected" class="text-2xl font-bold text-slate-900 mt-1">Ksh 0</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Overdue</span>
+                        <div id="m-stat-overdue" class="text-2xl font-bold text-rose-600 mt-1">Ksh 0</div>
+                    </div>
+                </div>
+
+                <!-- Direct Disbursement Form -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+                        <h3 class="text-sm font-bold text-slate-900">Disburse Loan Directly</h3>
+                    </div>
+                    <form id="mod-disburse-form" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Borrower Name *</label>
+                            <input type="text" id="m-name" required placeholder="Borrower name"
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">M-Pesa Phone *</label>
+                            <input type="tel" id="m-phone" required placeholder="0712 345 678"
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Principal (Ksh) *</label>
+                            <input type="number" id="m-principal" required min="500" step="500" value="500"
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Fee (40%)</label>
+                            <input type="number" id="m-fee" required min="0" step="50" value="200"
+                                class="w-full rounded-xl border border-slate-300 bg-emerald-50/40 px-3 py-2 text-sm font-semibold text-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Due Date *</label>
+                            <input type="date" id="m-due" required
+                                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm py-2.5 px-4 rounded-xl transition">
+                                + Add Loan
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button type="button" onclick="setModFilter('all')" id="mf-all" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition">All</button>
+                    <button type="button" onclick="setModFilter('Pending')" id="mf-Pending" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-amber-700 border border-amber-200 hover:bg-amber-50 transition">Pending</button>
+                    <button type="button" onclick="setModFilter('Active')" id="mf-Active" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">Active</button>
+                    <button type="button" onclick="setModFilter('Overdue')" id="mf-Overdue" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">Overdue</button>
+                    <button type="button" onclick="setModFilter('Paid')" id="mf-Paid" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">Paid</button>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3.5 px-5">Borrower</th>
+                                    <th class="py-3.5 px-4">Principal</th>
+                                    <th class="py-3.5 px-4">Fee (40%)</th>
+                                    <th class="py-3.5 px-4">Total Due</th>
+                                    <th class="py-3.5 px-4">Due Date</th>
+                                    <th class="py-3.5 px-4">Status</th>
+                                    <th class="py-3.5 px-5 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mod-loans-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+                        </table>
+                    </div>
+                    <div id="mod-loans-empty" class="hidden py-10 text-center text-xs text-slate-500">No loans in this view.</div>
+                </div>
+            </section>
+
+            <!-- MODERATOR SUB-VIEW 2: BORROWERS & RATINGS -->
+            <section id="mod-panel-borrowers" class="hidden">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-5 py-4 bg-slate-50 border-b border-slate-200">
+                        <h3 class="text-base font-bold text-slate-900">Verified Borrowers, Ratings & Limits</h3>
+                    </div>
+                    <div id="mod-borrowers-list" class="divide-y divide-slate-100"></div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500">
+        PesaKenya • Minimum loan Ksh 500 after verification • Limits and ratings grow with timely repayments.
+    </footer>
+
+    <script>
+        const KEYS = {
+            BORROWERS: 'pesakenya_borrowers_v1',
+            LOANS: 'pesakenya_loans_v1',
+            ACTIVE_PHONE: 'pesakenya_active_phone_v1',
+            PIN: 'pesakenya_mod_pin_v1'
+        };
+
+        const DEFAULT_PIN = '1234';
+        const MIN_LOAN = 500;
+        const MAX_LIMIT = 10000;
+
+        let borrowers = {};
+        let loans = [];
+        let activePhone = '';
+        let modUnlocked = false;
+        let modFilter = 'all';
+
+        function localDate(offsetDays = 0) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function fmtDate(dateStr) {
+            if (!dateStr) return '—';
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString('en-KE', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric'
+            });
+        }
+
+        function fmtKsh(n) {
+            return 'Ksh ' + Number(n || 0).toLocaleString('en-KE');
+        }
+
+        function cleanPhone(p) {
+            return String(p || '').replace(/\s+/g, '').trim();
+        }
+
+        function getTierLabel(rating) {
+            if (rating >= 4.0) return 'Top Tier';
+            if (rating >= 2.5) return 'Trusted';
+            if (rating >= 1.5) return 'Growing';
+            return 'Starter';
+        }
+
+        function applyRepaymentGrowth(borrower, paidDate, dueDate) {
+            let rating = borrower.rating || 1.0;
+            let limit = borrower.creditLimit || MIN_LOAN;
+
+            if (paidDate < dueDate) {
+                rating = Math.min(5.0, +(rating + 0.5).toFixed(1));
+                const step = rating >= 3.0 ? 1000 : 500;
+                limit = Math.min(MAX_LIMIT, limit + step);
+            } else if (paidDate <= dueDate) {
+                rating = Math.min(5.0, +(rating + 0.3).toFixed(1));
+                limit = Math.min(MAX_LIMIT, limit + 500);
+            } else {
+                rating = Math.max(0.5, +(rating - 0.5).toFixed(1));
+                limit = Math.max(MIN_LOAN, limit - 500);
+            }
+
+            borrower.rating = rating;
+            borrower.creditLimit = limit;
+            borrower.completedLoans = (borrower.completedLoans || 0) + 1;
+        }
+
+        function saveState() {
+            localStorage.setItem(KEYS.BORROWERS, JSON.stringify(borrowers));
+            localStorage.setItem(KEYS.LOANS, JSON.stringify(loans));
+            localStorage.setItem(KEYS.ACTIVE_PHONE, activePhone);
+        }
+
+        function syncOverdue() {
+            const today = localDate(0);
+            let updated = false;
+            loans.forEach(l => {
+                if (l.status === 'Active' && l.dueDate < today) {
+                    l.status = 'Overdue';
+                    updated = true;
+                }
+            });
+            if (updated) saveState();
+        }
+
+        function init() {
+            try {
+                borrowers = JSON.parse(localStorage.getItem(KEYS.BORROWERS)) || {};
+                loans = JSON.parse(localStorage.getItem(KEYS.LOANS)) || [];
+                activePhone = localStorage.getItem(KEYS.ACTIVE_PHONE) || '';
+            } catch (e) {
+                borrowers = {};
+                loans = [];
+            }
+
+            syncOverdue();
+            document.getElementById('m-due').value = localDate(14);
+            bindEvents();
+            fillVerificationForm();
+            renderBorrower();
+        }
+
+        // App Dropdown Menu Controls
+        function toggleAppMenu() {
+            const dropdown = document.getElementById('app-menu-dropdown');
+            const btn = document.getElementById('app-menu-btn');
+            const chevron = document.getElementById('app-menu-chevron');
+            const isOpen = !dropdown.classList.contains('hidden');
+
+            if (isOpen) {
+                closeAppMenu();
+            } else {
+                dropdown.classList.remove('hidden');
+                btn.setAttribute('aria-expanded', 'true');
+                chevron.classList.add('rotate-180');
+            }
+        }
+
+        function closeAppMenu() {
+            const dropdown = document.getElementById('app-menu-dropdown');
+            const btn = document.getElementById('app-menu-btn');
+            const chevron = document.getElementById('app-menu-chevron');
+            dropdown.classList.add('hidden');
+            btn.setAttribute('aria-expanded', 'false');
+            chevron.classList.remove('rotate-180');
+        }
+
+        function navigateFromMenu(target) {
+            closeAppMenu();
+            if (target === 'mod-loans') {
+                setModeratorTab('loans');
+            } else if (target === 'mod-borrowers') {
+                setModeratorTab('borrowers');
+            } else {
+                setBorrowerTab(target);
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Mode & PIN Controls
+        function handleModeButtonClick() {
+            if (modUnlocked) {
+                exitModeratorMode();
+            } else {
+                document.getElementById('pin-input').value = '';
+                const modal = document.getElementById('pin-modal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => document.getElementById('pin-input').focus(), 40);
+            }
+        }
+
+        function closePinModal() {
+            const modal = document.getElementById('pin-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function enterModeratorMode() {
+            modUnlocked = true;
+            closePinModal();
+            document.getElementById('view-borrower').classList.add('hidden');
+            document.getElementById('view-moderator').classList.remove('hidden');
+            document.getElementById('menu-borrower-items').classList.add('hidden');
+            document.getElementById('menu-mod-items').classList.remove('hidden');
+            document.getElementById('mode-badge').textContent = 'Moderator View';
+            document.getElementById('menu-mode-label').textContent = 'Exit to Borrower View';
+            document.getElementById('menu-avatar').textContent = 'M';
+            document.getElementById('menu-user-name').textContent = 'Moderator';
+            document.getElementById('menu-user-sub').textContent = 'Admin Control Active';
+            renderModerator();
+        }
+
+        function exitModeratorMode() {
+            modUnlocked = false;
+            document.getElementById('view-moderator').classList.add('hidden');
+            document.getElementById('view-borrower').classList.remove('hidden');
+            document.getElementById('menu-mod-items').classList.add('hidden');
+            document.getElementById('menu-borrower-items').classList.remove('hidden');
+            document.getElementById('mode-badge').textContent = 'Borrower View';
+            document.getElementById('menu-mode-label').textContent = 'Switch to Moderator';
+            renderBorrower();
+        }
+
+        function changePin() {
+            const next = prompt('Enter a new 4–8 digit Moderator PIN:');
+            if (!next) return;
+            if (!/^\d{4,8}$/.test(next.trim())) {
+                toast('PIN must be 4 to 8 digits.', 'error');
+                return;
+            }
+            localStorage.setItem(KEYS.PIN, next.trim());
+            toast('Moderator PIN updated.', 'success');
+        }
+
+        // Borrower Navigation
+        function setBorrowerTab(tab) {
+            const panels = {
+                loan: document.getElementById('borrower-panel-loan'),
+                profile: document.getElementById('borrower-panel-profile'),
+                status: document.getElementById('borrower-panel-status'),
+                verify: document.getElementById('borrower-panel-verify')
+            };
+
+            Object.values(panels).forEach(p => p.classList.add('hidden'));
+            if (panels[tab]) {
+                panels[tab].classList.remove('hidden');
+            }
+            renderBorrower();
+        }
+
+        function loadProfileByPhone() {
+            const raw = document.getElementById('lookup-phone').value;
+            const norm = cleanPhone(raw);
+            if (!norm) {
+                toast('Enter an M-Pesa phone number.', 'error');
+                return;
+            }
+            activePhone = norm;
+            saveState();
+            fillVerificationForm();
+            renderBorrower();
+            if (!borrowers[norm]) {
+                document.getElementById('v-phone').value = raw.trim();
+                setBorrowerTab('verify');
+                toast('Complete verification to unlock Ksh 500.', 'info');
+            }
+        }
+
+        function fillVerificationForm() {
+            const b = borrowers[activePhone];
+            if (!b) return;
+            document.getElementById('v-name').value = b.fullName || '';
+            document.getElementById('v-phone').value = b.phone || '';
+            document.getElementById('v-id').value = b.idNumber || '';
+            document.getElementById('v-location').value = b.location || '';
+            document.getElementById('v-gname').value = b.guarantorName || '';
+            document.getElementById('v-gphone').value = b.guarantorPhone || '';
+            ['c-id', 'c-mpesa', 'c-guarantor', 'c-terms'].forEach(id => {
+                document.getElementById(id).checked = !!b.verified;
+            });
+            updateVerifyProgress();
+        }
+
+        function updateVerifyProgress() {
+            const fields = [
+                document.getElementById('v-name').value.trim(),
+                document.getElementById('v-phone').value.trim(),
+                document.getElementById('v-id').value.trim(),
+                document.getElementById('v-location').value.trim(),
+                document.getElementById('v-gname').value.trim(),
+                document.getElementById('v-gphone').value.trim()
+            ];
+            const checks = [
+                document.getElementById('c-id').checked,
+                document.getElementById('c-mpesa').checked,
+                document.getElementById('c-guarantor').checked,
+                document.getElementById('c-terms').checked
+            ];
+            const done = fields.filter(Boolean).length + checks.filter(Boolean).length;
+            const total = fields.length + checks.length;
+            const pct = Math.round((done / total) * 100);
+
+            document.getElementById('verify-progress-text').textContent = `${pct}% completed`;
+            document.getElementById('verify-progress-bar').style.width = `${pct}%`;
+            const badge = document.getElementById('verify-progress-badge');
+            if (pct === 100) {
+                badge.textContent = 'Ready';
+                badge.className = 'text-emerald-600';
+            } else {
+                badge.textContent = 'Required';
+                badge.className = 'text-amber-600';
+            }
+        }
+
+        function renderBorrower() {
+            const b = borrowers[activePhone];
+            const verified = !!(b && b.verified);
+
+            // Sync Menu Header Summary
+            if (!modUnlocked) {
+                document.getElementById('menu-avatar').textContent = verified ? b.fullName.charAt(0).toUpperCase() : '?';
+                document.getElementById('menu-user-name').textContent = verified ? b.fullName : (b ? b.fullName : 'Guest Borrower');
+                document.getElementById('menu-user-sub').textContent = verified ? `${b.phone} • ${(b.rating || 1.0).toFixed(1)}★` : 'Not verified yet';
+                document.getElementById('menu-verify-dot').className = verified ? 'w-2.5 h-2.5 rounded-full bg-emerald-400' : 'w-2.5 h-2.5 rounded-full bg-amber-400';
+            }
+
+            // Sync Loan Status Badge in Menu
+            const openLoan = loans.find(l => l.phone === activePhone && ['Pending', 'Active', 'Overdue'].includes(l.status));
+            const menuStatusBadge = document.getElementById('menu-status-badge');
+            if (openLoan) {
+                menuStatusBadge.textContent = openLoan.status;
+                if (openLoan.status === 'Overdue') menuStatusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+                else if (openLoan.status === 'Pending') menuStatusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
+                else menuStatusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+            } else {
+                menuStatusBadge.textContent = 'None';
+                menuStatusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+            }
+
+            document.getElementById('b-avatar').textContent = verified ? b.fullName.charAt(0).toUpperCase() : '?';
+            document.getElementById('b-profile-name').textContent = verified ? b.fullName : (b ? b.fullName : 'Guest Borrower');
+
+            const pill = document.getElementById('b-verified-pill');
+            if (verified) {
+                pill.textContent = 'Verified';
+                pill.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+                document.getElementById('b-profile-sub').textContent = `${b.phone} • ID ${b.idNumber} • ${b.location}`;
+            } else {
+                pill.textContent = 'Verification Required';
+                pill.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800';
+                document.getElementById('b-profile-sub').textContent = 'Complete verification to unlock the Ksh 500 minimum loan.';
+            }
+
+            const rating = verified ? (b.rating || 1.0) : 1.0;
+            const limit = verified ? (b.creditLimit || MIN_LOAN) : 0;
+            const nextLimit = verified ? Math.min(MAX_LIMIT, limit + 500) : MIN_LOAN;
+
+            document.getElementById('b-stat-limit').textContent = fmtKsh(limit);
+            document.getElementById('b-stat-limit-note').textContent = verified
+                ? `Min Ksh 500 • Max ${fmtKsh(limit)}`
+                : 'Verify to unlock Ksh 500 min';
+            document.getElementById('b-stat-limit-note').className = verified
+                ? 'text-xs text-emerald-600 font-medium mt-1'
+                : 'text-xs text-amber-600 font-medium mt-1';
+
+            document.getElementById('b-stat-rating').textContent = `${rating.toFixed(1)} ★`;
+            document.getElementById('b-stat-tier').textContent = getTierLabel(rating);
+            document.getElementById('b-stat-repaid-note').textContent = `${b ? (b.completedLoans || 0) : 0} completed loans`;
+            document.getElementById('b-stat-next').textContent = fmtKsh(nextLimit);
+
+            const banner = document.getElementById('requirements-banner');
+            const amtInput = document.getElementById('b-amount');
+            const periodSelect = document.getElementById('b-period');
+            const submitBtn = document.getElementById('b-submit-btn');
+
+            if (verified) {
+                banner.classList.add('hidden');
+                amtInput.disabled = false;
+                amtInput.min = MIN_LOAN;
+                amtInput.max = limit;
+                if (Number(amtInput.value) < MIN_LOAN) amtInput.value = MIN_LOAN;
+                if (Number(amtInput.value) > limit) amtInput.value = limit;
+
+                periodSelect.disabled = false;
+                Array.from(periodSelect.options).forEach(opt => {
+                    const days = Number(opt.value);
+                    opt.disabled = (days === 21 && rating < 2.0) || (days === 30 && rating < 3.0);
+                });
+                if (periodSelect.selectedOptions[0]?.disabled) periodSelect.value = '14';
+
+                submitBtn.disabled = false;
+                document.getElementById('b-amount-hint').textContent = `Ksh 500 – ${fmtKsh(limit)}`;
+            } else {
+                banner.classList.remove('hidden');
+                amtInput.disabled = true;
+                periodSelect.disabled = true;
+                submitBtn.disabled = true;
+                document.getElementById('b-amount-hint').textContent = 'Locked until verified';
+            }
+
+            updateLoanCalculator();
+            renderProfileView();
+            renderLoanStatusView();
+        }
+
+        function renderProfileView() {
+            const container = document.getElementById('profile-details-content');
+            const b = borrowers[activePhone];
+
+            if (!b || !b.verified) {
+                container.innerHTML = `
+                    <div class="text-center py-8 space-y-3">
+                        <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto font-bold text-lg">?</div>
+                        <h3 class="text-base font-bold text-slate-900">Profile Not Verified Yet</h3>
+                        <p class="text-xs text-slate-500 max-w-sm mx-auto">Complete your verification details to create your borrower profile and unlock the Ksh 500 minimum loan.</p>
+                        <button type="button" onclick="setBorrowerTab('verify')" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                            Complete Verification
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-xs text-slate-400 block">Full Name</span>
+                        <span class="font-bold text-slate-900">${esc(b.fullName)}</span>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-xs text-slate-400 block">M-Pesa Phone</span>
+                        <span class="font-bold text-slate-900">${esc(b.phone)}</span>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-xs text-slate-400 block">National ID</span>
+                        <span class="font-bold text-slate-900">${esc(b.idNumber)}</span>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-xs text-slate-400 block">Residence / Landmark</span>
+                        <span class="font-bold text-slate-900">${esc(b.location)}</span>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="text-xs text-slate-400 block">Guarantor</span>
+                        <span class="font-bold text-slate-900">${esc(b.guarantorName)} (${esc(b.guarantorPhone)})</span>
+                    </div>
+                    <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-100">
+                        <span class="text-xs text-emerald-700 block">Rating & Loan Limit</span>
+                        <span class="font-bold text-emerald-800">${(b.rating || 1.0).toFixed(1)} ★ • ${fmtKsh(b.creditLimit)} (${getTierLabel(b.rating || 1.0)})</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLoanStatusView() {
+            const currentCard = document.getElementById('status-current-card');
+            const openLoan = loans.find(l => l.phone === activePhone && ['Pending', 'Active', 'Overdue'].includes(l.status));
+
+            if (openLoan) {
+                currentCard.innerHTML = `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Current Loan</span>
+                                ${statusBadge(openLoan.status)}
+                            </div>
+                            <div class="text-2xl font-extrabold text-slate-900">${fmtKsh(openLoan.principal + openLoan.interest)}</div>
+                            <p class="text-xs text-slate-600 mt-0.5">
+                                Principal: <strong>${fmtKsh(openLoan.principal)}</strong> + Fee: <strong>${fmtKsh(openLoan.interest)}</strong>
+                            </p>
+                        </div>
+                        <div class="sm:text-right text-xs text-slate-600 space-y-1">
+                            <div>Due Date: <strong class="text-slate-900">${fmtDate(openLoan.dueDate)}</strong></div>
+                            <div>Term: <strong>${openLoan.termDays || 14} Days</strong></div>
+                            <div class="${openLoan.status === 'Overdue' ? 'text-rose-600 font-bold' : 'text-emerald-700 font-medium'}">
+                                ${openLoan.status === 'Pending' ? 'Awaiting Moderator approval' : openLoan.status === 'Overdue' ? 'Overdue — Please repay via M-Pesa' : 'Repay on or before due date to grow your limit'}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                currentCard.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 block">Current Loan</span>
+                            <div class="text-base font-bold text-slate-900 mt-0.5">No Active Loan</div>
+                            <p class="text-xs text-slate-500">You have no pending or unpaid loans right now.</p>
+                        </div>
+                        <button type="button" onclick="setBorrowerTab('loan')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition self-start shrink-0">
+                            Apply Now
+                        </button>
+                    </div>
+                `;
+            }
+
+            renderBorrowerLoans();
+        }
+
+        function updateLoanCalculator() {
+            const amt = Math.max(MIN_LOAN, Number(document.getElementById('b-amount').value) || MIN_LOAN);
+            const days = Number(document.getElementById('b-period').value) || 14;
+            const fee = Math.round((amt / 500) * 200);
+            document.getElementById('b-fee-preview').textContent = fmtKsh(fee);
+            document.getElementById('b-total-preview').textContent = fmtKsh(amt + fee);
+            document.getElementById('b-due-hint').textContent = `Due: ${fmtDate(localDate(days))}`;
+        }
+
+        function renderBorrowerLoans() {
+            const list = document.getElementById('borrower-loans-list');
+            const mine = loans.filter(l => l.phone === activePhone);
+            if (mine.length === 0) {
+                list.innerHTML = `<div class="p-8 text-center text-xs text-slate-500">No loans yet.</div>`;
+                return;
+            }
+            list.innerHTML = mine.map(l => `
+                <div class="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-900 text-sm">${fmtKsh(l.principal)}</span>
+                            ${statusBadge(l.status)}
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">
+                            Total Due: <strong class="text-slate-800">${fmtKsh(l.principal + l.interest)}</strong> • Due: <strong>${fmtDate(l.dueDate)}</strong>
+                        </p>
+                    </div>
+                    <div class="text-xs text-slate-500">
+                        ${l.status === 'Paid' ? `Repaid ${fmtDate(l.paidDate)}` : `${l.termDays || 14}-day term`}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Moderator View
+        function setModeratorTab(tab) {
+            const loansPanel = document.getElementById('mod-panel-loans');
+            const borrowersPanel = document.getElementById('mod-panel-borrowers');
+            if (tab === 'loans') {
+                loansPanel.classList.remove('hidden');
+                borrowersPanel.classList.add('hidden');
+            } else {
+                borrowersPanel.classList.remove('hidden');
+                loansPanel.classList.add('hidden');
+            }
+            renderModerator();
+        }
+
+        function setModFilter(filter) {
+            modFilter = filter;
+            ['all', 'Pending', 'Active', 'Overdue', 'Paid'].forEach(k => {
+                const el = document.getElementById(`mf-${k}`);
+                if (k === filter) {
+                    el.className = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition';
+                } else {
+                    el.className = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition';
+                }
+            });
+            renderModeratorLoans();
+        }
+
+        function renderModerator() {
+            let pending = 0, principal = 0, fee = 0, collected = 0, overdue = 0;
+            loans.forEach(l => {
+                const total = l.principal + l.interest;
+                if (l.status === 'Pending') pending++;
+                else if (l.status === 'Paid') collected += total;
+                else {
+                    principal += l.principal;
+                    fee += l.interest;
+                    if (l.status === 'Overdue') overdue += total;
+                }
+            });
+
+            document.getElementById('m-stat-pending').textContent = pending;
+            document.getElementById('m-stat-principal').textContent = fmtKsh(principal);
+            document.getElementById('m-stat-fee').textContent = fmtKsh(fee);
+            document.getElementById('m-stat-collected').textContent = fmtKsh(collected);
+            document.getElementById('m-stat-overdue').textContent = fmtKsh(overdue);
+
+            renderModeratorLoans();
+            renderModeratorBorrowers();
+        }
+
+        function renderModeratorLoans() {
+            const tbody = document.getElementById('mod-loans-tbody');
+            const empty = document.getElementById('mod-loans-empty');
+            const rows = modFilter === 'all' ? loans : loans.filter(l => l.status === modFilter);
+
+            if (rows.length === 0) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            tbody.innerHTML = rows.map(l => {
+                const b = borrowers[l.phone];
+                const meta = b ? `${b.phone} • ${(b.rating || 1).toFixed(1)}★ (${fmtKsh(b.creditLimit)})` : l.phone;
+                let actions = '';
+
+                if (l.status === 'Pending') {
+                    actions = `
+                        <button type="button" onclick="approveLoan('${l.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">Approve</button>
+                        <button type="button" onclick="rejectLoan('${l.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 transition">Reject</button>
+                    `;
+                } else if (l.status === 'Active' || l.status === 'Overdue') {
+                    actions = `
+                        <button type="button" onclick="markPaid('${l.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">Mark Paid</button>
+                        <button type="button" onclick="copyReminder('${l.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Reminder</button>
+                    `;
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="py-3.5 px-5">
+                            <div class="font-bold text-slate-900">${esc(l.borrowerName)}</div>
+                            <div class="text-xs text-slate-500">${esc(meta)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 font-medium">${fmtKsh(l.principal)}</td>
+                        <td class="py-3.5 px-4 font-medium text-emerald-600">+${fmtKsh(l.interest)}</td>
+                        <td class="py-3.5 px-4 font-bold text-slate-900">${fmtKsh(l.principal + l.interest)}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600">${fmtDate(l.dueDate)}</td>
+                        <td class="py-3.5 px-4">${statusBadge(l.status)}</td>
+                        <td class="py-3.5 px-5 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                ${actions}
+                                <button type="button" onclick="deleteLoan('${l.id}')" title="Delete" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderModeratorBorrowers() {
+            const container = document.getElementById('mod-borrowers-list');
+            const list = Object.values(borrowers);
+            if (list.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-xs text-slate-500">No verified borrowers yet.</div>`;
+                return;
+            }
+            container.innerHTML = list.map(b => `
+                <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-slate-900 text-sm">${esc(b.fullName)}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+                                ${(b.rating || 1.0).toFixed(1)} ★ • Limit ${fmtKsh(b.creditLimit)}
+                            </span>
+                            <span class="text-xs text-slate-400">${b.completedLoans || 0} repaid</span>
+                        </div>
+                        <p class="text-xs text-slate-600">
+                            <strong>M-Pesa:</strong> ${esc(b.phone)} • <strong>ID:</strong> ${esc(b.idNumber)} • <strong>Area:</strong> ${esc(b.location)}
+                        </p>
+                        <p class="text-xs text-slate-500">
+                            <strong>Guarantor:</strong> ${esc(b.guarantorName)} (${esc(b.guarantorPhone)})
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button type="button" onclick="adjustBorrower('${b.phoneKey}', 500, 0.3)" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+                            +Ksh 500 & +0.3★
+                        </button>
+                        <button type="button" onclick="adjustBorrower('${b.phoneKey}', -500, -0.3)" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+                            -Ksh 500 & -0.3★
+                        </button>
+                        <button type="button" onclick="toggleVerify('${b.phoneKey}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                            ${b.verified ? 'Unverify' : 'Verify'}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function approveLoan(id) {
+            const l = loans.find(x => x.id === id);
+            if (!l) return;
+            l.status = 'Active';
+            l.dueDate = localDate(l.termDays || 14);
+            saveState();
+            renderModerator();
+            toast(`Loan approved for ${l.borrowerName}.`, 'success');
+        }
+
+        function rejectLoan(id) {
+            confirmAction('Reject Loan Request?', 'Remove this pending request?', () => {
+                loans = loans.filter(x => x.id !== id);
+                saveState();
+                renderModerator();
+                toast('Loan request removed.', 'info');
+            });
+        }
+
+        function markPaid(id) {
+            const l = loans.find(x => x.id === id);
+            if (!l) return;
+            const today = localDate(0);
+            l.status = 'Paid';
+            l.paidDate = today;
+
+            const b = borrowers[l.phone];
+            let extra = '';
+            if (b) {
+                applyRepaymentGrowth(b, today, l.dueDate);
+                extra = ` Rating: ${b.rating.toFixed(1)}★, Limit: ${fmtKsh(b.creditLimit)}.`;
+            }
+
+            saveState();
+            renderModerator();
+            toast(`Marked paid.${extra}`, 'success');
+        }
+
+        function adjustBorrower(key, deltaLimit, deltaRating) {
+            const b = borrowers[key];
+            if (!b) return;
+            b.creditLimit = Math.min(MAX_LIMIT, Math.max(MIN_LOAN, (b.creditLimit || MIN_LOAN) + deltaLimit));
+            b.rating = Math.min(5.0, Math.max(0.5, +((b.rating || 1.0) + deltaRating).toFixed(1)));
+            saveState();
+            renderModerator();
+            toast(`Updated ${b.fullName}.`, 'info');
+        }
+
+        function toggleVerify(key) {
+            const b = borrowers[key];
+            if (!b) return;
+            b.verified = !b.verified;
+            saveState();
+            renderModerator();
+            toast(`Updated verification for ${b.fullName}.`, 'info');
+        }
+
+        function deleteLoan(id) {
+            confirmAction('Delete Loan?', 'Permanently delete this loan entry?', () => {
+                loans = loans.filter(x => x.id !== id);
+                saveState();
+                renderModerator();
+                toast('Loan deleted.', 'info');
+            });
+        }
+
+        async function copyReminder(id) {
+            const l = loans.find(x => x.id === id);
+            if (!l) return;
+            const total = l.principal + l.interest;
+            const first = l.borrowerName.split(' ')[0];
+            const msg = l.status === 'Overdue'
+                ? `Hi ${first}, your loan of ${fmtKsh(total)} was due on ${fmtDate(l.dueDate)} and is overdue. Please repay via M-Pesa today to protect your rating.`
+                : `Hi ${first}, reminder that your loan of ${fmtKsh(total)} is due on ${fmtDate(l.dueDate)}. Repay on time to grow your rating and limit!`;
+
+            try {
+                if (navigator.clipboard && window.isSecureContext) {
+                    await navigator.clipboard.writeText(msg);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = msg;
+                    ta.style.position = 'fixed';
+                    ta.style.left = '-9999px';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                toast(`Reminder copied for ${l.borrowerName}.`, 'success');
+            } catch (e) {
+                toast('Unable to copy reminder.', 'error');
+            }
+        }
+
+        function bindEvents() {
+            // Close dropdown menu when clicking outside
+            document.addEventListener('click', (e) => {
+                const wrapper = document.getElementById('app-menu-wrapper');
+                if (wrapper && !wrapper.contains(e.target)) {
+                    closeAppMenu();
+                }
+            });
+
+            document.getElementById('pin-form').addEventListener('submit', e => {
+                e.preventDefault();
+                const entered = document.getElementById('pin-input').value.trim();
+                const savedPin = localStorage.getItem(KEYS.PIN) || DEFAULT_PIN;
+                if (entered === savedPin) {
+                    enterModeratorMode();
+                } else {
+                    toast('Incorrect PIN.', 'error');
+                    document.getElementById('pin-input').value = '';
+                }
+            });
+
+            const verifyForm = document.getElementById('verify-form');
+            verifyForm.addEventListener('input', updateVerifyProgress);
+            verifyForm.addEventListener('change', updateVerifyProgress);
+
+            verifyForm.addEventListener('submit', e => {
+                e.preventDefault();
+                const fullName = document.getElementById('v-name').value.trim();
+                const phone = document.getElementById('v-phone').value.trim();
+                const phoneKey = cleanPhone(phone);
+                const idNumber = document.getElementById('v-id').value.trim();
+                const location = document.getElementById('v-location').value.trim();
+                const guarantorName = document.getElementById('v-gname').value.trim();
+                const guarantorPhone = document.getElementById('v-gphone').value.trim();
+
+                if (!fullName || !phoneKey || !idNumber || !location || !guarantorName || !guarantorPhone) {
+                    toast('Fill in all required fields.', 'error');
+                    return;
+                }
+
+                const prev = borrowers[phoneKey];
+                borrowers[phoneKey] = {
+                    phoneKey,
+                    phone,
+                    fullName,
+                    idNumber,
+                    location,
+                    guarantorName,
+                    guarantorPhone,
+                    verified: true,
+                    rating: prev ? prev.rating : 1.0,
+                    creditLimit: prev ? Math.max(MIN_LOAN, prev.creditLimit) : MIN_LOAN,
+                    completedLoans: prev ? prev.completedLoans : 0
+                };
+
+                activePhone = phoneKey;
+                saveState();
+                setBorrowerTab('profile');
+                toast(`Unlocked ${fmtKsh(borrowers[phoneKey].creditLimit)} limit!`, 'success');
+            });
+
+            document.getElementById('b-amount').addEventListener('input', updateLoanCalculator);
+            document.getElementById('b-period').addEventListener('change', updateLoanCalculator);
+
+            document.getElementById('borrower-loan-form').addEventListener('submit', e => {
+                e.preventDefault();
+                const b = borrowers[activePhone];
+                if (!b || !b.verified) {
+                    toast('Complete verification first.', 'error');
+                    return;
+                }
+
+                const openLoan = loans.some(l => l.phone === activePhone && ['Pending', 'Active', 'Overdue'].includes(l.status));
+                if (openLoan) {
+                    toast('Settle your current loan before requesting another.', 'error');
+                    return;
+                }
+
+                const amt = Number(document.getElementById('b-amount').value);
+                const maxAmt = b.creditLimit || MIN_LOAN;
+                if (amt < MIN_LOAN || amt > maxAmt || amt % 500 !== 0) {
+                    toast(`Amount must be in Ksh 500 steps from Ksh 500 to ${fmtKsh(maxAmt)}.`, 'error');
+                    return;
+                }
+
+                const days = Number(document.getElementById('b-period').value) || 14;
+                const fee = Math.round((amt / 500) * 200);
+
+                loans.unshift({
+                    id: 'l-' + Date.now(),
+                    phone: activePhone,
+                    borrowerName: b.fullName,
+                    principal: amt,
+                    interest: fee,
+                    termDays: days,
+                    dueDate: localDate(days),
+                    paidDate: null,
+                    status: 'Pending'
+                });
+
+                saveState();
+                setBorrowerTab('status');
+                toast(`Requested ${fmtKsh(amt)}. Awaiting Moderator approval.`, 'success');
+            });
+
+            const mPrin = document.getElementById('m-principal');
+            const mFee = document.getElementById('m-fee');
+            mPrin.addEventListener('input', () => {
+                mFee.value = Math.round(((Number(mPrin.value) || 0) / 500) * 200);
+            });
+
+            document.getElementById('mod-disburse-form').addEventListener('submit', e => {
+                e.preventDefault();
+                const name = document.getElementById('m-name').value.trim();
+                const phone = document.getElementById('m-phone').value.trim();
+                const phoneKey = cleanPhone(phone);
+                const principal = Number(mPrin.value) || 0;
+                const interest = Number(mFee.value) || 0;
+                const dueDate = document.getElementById('m-due').value;
+
+                if (!name || !phoneKey || principal < MIN_LOAN || !dueDate) {
+                    toast('Enter valid loan details (min Ksh 500).', 'error');
+                    return;
+                }
+
+                const today = localDate(0);
+                loans.unshift({
+                    id: 'l-' + Date.now(),
+                    phone: phoneKey,
+                    borrowerName: name,
+                    principal,
+                    interest,
+                    termDays: 14,
+                    dueDate,
+                    paidDate: null,
+                    status: dueDate < today ? 'Overdue' : 'Active'
+                });
+
+                saveState();
+                renderModerator();
+                document.getElementById('m-name').value = '';
+                document.getElementById('m-phone').value = '';
+                toast(`Added ${fmtKsh(principal)} loan for ${name}.`, 'success');
+            });
+        }
+
+        function statusBadge(status) {
+            if (status === 'Pending') return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending</span>`;
+            if (status === 'Paid') return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">Paid</span>`;
+            if (status === 'Overdue') return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Overdue</span>`;
+            return `<span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Active</span>`;
+        }
+
+        function toast(msg, type = 'info') {
+            const box = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const cls = type === 'success' ? 'bg-emerald-700 text-white' : type === 'error' ? 'bg-rose-700 text-white' : 'bg-slate-900 text-white';
+            el.className = `${cls} px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300`;
+            el.innerHTML = `<span>${esc(msg)}</span><button type="button" onclick="this.parentElement.remove()" class="text-white/70 hover:text-white font-bold">&times;</button>`;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        let onConfirmAction = null;
+        function confirmAction(title, message, cb) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            onConfirmAction = cb;
+            const m = document.getElementById('confirm-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const m = document.getElementById('confirm-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+            onConfirmAction = null;
+        }
+
+        document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirmModal);
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            if (typeof onConfirmAction === 'function') onConfirmAction();
+            closeConfirmModal();
+        });
+
+        function esc(s) {
+            return String(s || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
